@@ -67,7 +67,7 @@ const PokemonDetail = () => {
         "bg-spinel-stone-black"
       )}
     >
-      <Navbar noSearch onSearch={() => {}} />
+      <Navbar noSearch />
 
       <div
         className={classNames(
