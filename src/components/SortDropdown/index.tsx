@@ -10,7 +10,7 @@ const SortBy = () => {
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     if (
       ["id-desc", "name-asc", "name-desc"].includes(e.target.value) ||
-      undefined
+      e.target === undefined
     )
       setSortType(
         e.target.value as "id-desc" | "name-asc" | "name-desc" | undefined
