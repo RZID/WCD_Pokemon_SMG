@@ -8,10 +8,8 @@ const SortBy = () => {
   const { sortType, setSortType } = useSort();
 
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    if (
-      ["id-desc", "name-asc", "name-desc"].includes(e.target.value) ||
-      e.target === undefined
-    )
+    console.log(e.target.value);
+    if (["id-desc", "name-asc", "name-desc", ""].includes(e.target.value))
       setSortType(
         e.target.value as "id-desc" | "name-asc" | "name-desc" | undefined
       );
@@ -62,7 +60,7 @@ const SortBy = () => {
           "appearance-none"
         )}
       >
-        <option>Sort by ID Ascending</option>
+        <option value="">Sort by ID Ascending</option>
         <option value="id-desc">Sort by ID Descending</option>
         <option value="name-asc">Sort by Name Ascending</option>
         <option value="name-desc">Sort by Name Descending</option>
