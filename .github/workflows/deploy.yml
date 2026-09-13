@@ -1,0 +1,64 @@
+name: deploy
+
+# Static Vite site -> edge static server on the prod VM
+# (~/edge-dist/wcd/pokemon, served at college.rzidinc.com/wcd/pokemon).
+# GitHub-hosted runners deliver over SSH through the Cloudflare Tunnel.
+#
+# Required secrets: SSH_PRIVATE_KEY, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET
+# Optional vars: DEPLOY_HOST (default be-ssh.rzidinc.com),
+#   DEPLOY_USER (default deploy)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: wcd-pokemon-deploy
+  cancel-in-progress: false
+
+env:
+  DEPLOY_HOST: ${{ secrets.DEPLOY_HOST || 'be-ssh.rzidinc.com' }}
+  DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
+
+jobs:
+  deploy-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install cloudflared
+        run: |
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb
+          sudo dpkg -i /tmp/cloudflared.deb
+
+      - name: Write SSH config
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '#!/bin/sh\nexec cloudflared access ssh --hostname "$1" --service-token-id "$TUNNEL_SERVICE_TOKEN_ID" --service-token-secret "$TUNNEL_SERVICE_TOKEN_SECRET"\n' > ~/cfssh
+          chmod +x ~/cfssh
+          printf 'Host prod\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  StrictHostKeyChecking accept-new\n  ProxyCommand ~/cfssh %%h\n' "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Install deps
+        run: npm install --no-audit --no-fund
+
+      - name: Lint and build
+        run: |
+          npm run lint
+          npm run build
+        env:
+          VITE_APP_BASE_PATH: /wcd/pokemon/
+
+      - name: Deliver dist to edge
+        run: |
+          ssh prod "mkdir -p ~/edge-dist/wcd/pokemon"
+          scp -r dist/. prod:~/edge-dist/wcd/pokemon/
+        env:
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
